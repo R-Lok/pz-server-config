@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { classifyPreviewLines, type ConfigFormat } from '../lib/configModel';
 
 interface OutputPaneProps {
+  format: ConfigFormat;
   serverName: string;
   onServerNameChange: (name: string) => void;
   includeComments: boolean;
   onIncludeCommentsChange: (include: boolean) => void;
   serialized: string;
-  modifiedKeys: ReadonlySet<string>;
+  modifiedIds: ReadonlySet<string>;
   errorCount: number;
 }
 
@@ -39,17 +41,22 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 function safeFileBase(name: string): string {
-  const cleaned = name.trim().replace(/\.ini$/i, '').replace(/[^A-Za-z0-9._-]+/g, '_');
+  const cleaned = name
+    .trim()
+    .replace(/_SandboxVars\.lua$/i, '')
+    .replace(/\.(?:lua|ini)$/i, '')
+    .replace(/[^A-Za-z0-9._-]+/g, '_');
   return cleaned || 'servertest';
 }
 
 export function OutputPane({
+  format,
   serverName,
   onServerNameChange,
   includeComments,
   onIncludeCommentsChange,
   serialized,
-  modifiedKeys,
+  modifiedIds,
   errorCount,
 }: OutputPaneProps) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -63,7 +70,8 @@ export function OutputPane({
     };
   }, []);
 
-  const fileName = `${safeFileBase(serverName)}.ini`;
+  const fileSuffix = format === 'sandbox-lua' ? '_SandboxVars.lua' : '.ini';
+  const fileName = `${safeFileBase(serverName)}${fileSuffix}`;
 
   const handleCopy = async () => {
     const ok = await copyText(serialized);
@@ -86,13 +94,18 @@ export function OutputPane({
     URL.revokeObjectURL(url);
   };
 
-  const lines = serialized.length > 0 ? serialized.split('\n') : [];
-  if (lines.length > 0 && lines[lines.length - 1] === '') {
-    lines.pop();
-  }
+  const previewLines = useMemo(
+    () => classifyPreviewLines(format, serialized, modifiedIds),
+    [format, serialized, modifiedIds]
+  );
+
+  const outputAriaLabel =
+    format === 'sandbox-lua' ? 'Generated SandboxVars Lua output' : 'Generated INI output';
+  const previewAriaLabel =
+    format === 'sandbox-lua' ? 'SandboxVars Lua file preview' : 'INI file preview';
 
   return (
-    <aside className="output-pane" aria-label="Generated INI output">
+    <aside className="output-pane" aria-label={outputAriaLabel}>
       <div className="output-header">
         <div className="filename-row">
           <label htmlFor="server-name-input">Filename</label>
@@ -104,7 +117,7 @@ export function OutputPane({
               spellCheck={false}
               onChange={(e) => onServerNameChange(e.target.value)}
             />
-            <span className="filename-ext">.ini</span>
+            <span className="filename-ext">{fileSuffix}</span>
           </div>
         </div>
 
@@ -119,8 +132,8 @@ export function OutputPane({
           </label>
 
           <div className="output-stats">
-            <span className={modifiedKeys.size > 0 ? 'stat-mod' : ''}>
-              {modifiedKeys.size} modified
+            <span className={modifiedIds.size > 0 ? 'stat-mod' : ''}>
+              {modifiedIds.size} modified
             </span>
             {errorCount > 0 && (
               <span className="stat-err">{errorCount} invalid</span>
@@ -152,28 +165,18 @@ export function OutputPane({
         </div>
       </div>
 
-      <pre className="preview-box" aria-label="INI file preview">
-        {lines.map((line, idx) => {
-          const trimmed = line.trim();
-          const isComment = trimmed.startsWith('#');
-          let isModifiedLine = false;
-          if (!isComment && trimmed.length > 0) {
-            const eq = line.indexOf('=');
-            if (eq > 0) {
-              const key = line.slice(0, eq).trim();
-              isModifiedLine = modifiedKeys.has(key);
-            }
-          }
+      <pre className="preview-box" aria-label={previewAriaLabel}>
+        {previewLines.map((entry, idx) => {
           const cls = [
             'preview-line',
-            isComment ? 'comment' : '',
-            isModifiedLine ? 'modified' : '',
+            entry.isComment ? 'comment' : '',
+            entry.isModified ? 'modified' : '',
           ]
             .filter(Boolean)
             .join(' ');
           return (
             <span className={cls} key={idx}>
-              {line || ' '}
+              {entry.line || ' '}
             </span>
           );
         })}

@@ -1,21 +1,20 @@
 import { useState } from 'react';
-import { generateOptionValue, type OptionSpec } from '../lib/iniModel';
-import { CATEGORIES } from '../lib/optionMeta';
+import { generateOptionValue, type OptionSpec } from '../lib/configModel';
 
 interface OptionCardProps {
   spec: OptionSpec;
+  categoryLabel?: string;
   value: string;
   isModified: boolean;
   error: string | null;
   showCategoryBadge: boolean;
-  onChange: (key: string, nextValue: string) => void;
-  onReset: (key: string) => void;
+  onChange: (id: string, nextValue: string) => void;
+  onReset: (id: string) => void;
 }
-
-const CATEGORY_LABEL_BY_ID = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
 
 export function OptionCard({
   spec,
+  categoryLabel,
   value,
   isModified,
   error,
@@ -44,11 +43,24 @@ export function OptionCard({
   };
 
   const handleGenerate = () => {
-    if (!spec.generatable) return;
-    onChange(spec.key, generateOptionValue(spec.generatable));
+    if (!spec.generatable || spec.readOnly) return;
+    onChange(spec.id, generateOptionValue(spec.generatable));
   };
 
   const renderControl = () => {
+    if (spec.readOnly) {
+      return (
+        <input
+          type="text"
+          className="text-input num-input"
+          aria-label={spec.id}
+          value={value}
+          readOnly
+          disabled
+        />
+      );
+    }
+
     if (spec.kind === 'boolean') {
       const checked = value === 'true';
       return (
@@ -57,9 +69,9 @@ export function OptionCard({
             type="button"
             role="switch"
             aria-checked={checked}
-            aria-label={spec.key}
+            aria-label={spec.label}
             className="toggle-btn"
-            onClick={() => onChange(spec.key, checked ? 'false' : 'true')}
+            onClick={() => onChange(spec.id, checked ? 'false' : 'true')}
           >
             <span className="toggle-thumb" />
           </button>
@@ -73,9 +85,9 @@ export function OptionCard({
       return (
         <select
           className="select-input"
-          aria-label={spec.key}
+          aria-label={spec.label}
           value={value}
-          onChange={(e) => onChange(spec.key, e.target.value)}
+          onChange={(e) => onChange(spec.id, e.target.value)}
         >
           {!hasCurrent && (
             <option value={value}>{value} (current custom value)</option>
@@ -95,12 +107,12 @@ export function OptionCard({
           <input
             type={revealSecret ? 'text' : 'password'}
             className="text-input"
-            aria-label={spec.key}
+            aria-label={spec.label}
             value={value}
             autoComplete="off"
             spellCheck={false}
             placeholder="(empty)"
-            onChange={(e) => onChange(spec.key, e.target.value)}
+            onChange={(e) => onChange(spec.id, e.target.value)}
           />
           <button
             type="button"
@@ -124,13 +136,13 @@ export function OptionCard({
         const trimmed = newListItem.trim();
         if (!trimmed) return;
         const next = [...items, trimmed].join(sep);
-        onChange(spec.key, next);
+        onChange(spec.id, next);
         setNewListItem('');
       };
 
       const removeItem = (idx: number) => {
         const next = items.filter((_, i) => i !== idx).join(sep);
-        onChange(spec.key, next);
+        onChange(spec.id, next);
       };
 
       return (
@@ -155,7 +167,7 @@ export function OptionCard({
             <input
               type="text"
               className="text-input"
-              aria-label={`Add item to ${spec.key}`}
+              aria-label={`Add item to ${spec.label}`}
               placeholder={`Add entry (separator: "${sep}")`}
               value={newListItem}
               onChange={(e) => setNewListItem(e.target.value)}
@@ -173,11 +185,11 @@ export function OptionCard({
           <input
             type="text"
             className="text-input"
-            aria-label={`${spec.key} raw value`}
+            aria-label={`${spec.label} raw value`}
             value={value}
             spellCheck={false}
             placeholder={`Raw "${sep}"-separated list`}
-            onChange={(e) => onChange(spec.key, e.target.value)}
+            onChange={(e) => onChange(spec.id, e.target.value)}
           />
         </div>
       );
@@ -190,10 +202,10 @@ export function OptionCard({
             type="text"
             inputMode={spec.kind === 'integer' ? 'numeric' : 'decimal'}
             className="text-input num-input"
-            aria-label={spec.key}
+            aria-label={spec.label}
             value={value}
             spellCheck={false}
-            onChange={(e) => onChange(spec.key, e.target.value)}
+            onChange={(e) => onChange(spec.id, e.target.value)}
           />
           {spec.generatable && (
             <button type="button" className="btn btn-sm" onClick={handleGenerate}>
@@ -209,11 +221,11 @@ export function OptionCard({
         <input
           type="text"
           className="text-input"
-          aria-label={spec.key}
+          aria-label={spec.label}
           value={value}
           spellCheck={false}
           placeholder="(empty)"
-          onChange={(e) => onChange(spec.key, e.target.value)}
+          onChange={(e) => onChange(spec.id, e.target.value)}
         />
         {spec.generatable && (
           <button type="button" className="btn btn-sm" onClick={handleGenerate}>
@@ -224,22 +236,32 @@ export function OptionCard({
     );
   };
 
+  const showKeyPill = spec.label !== spec.id;
+
   return (
     <article className={cardClass}>
       <div className="option-top">
         <div className="option-title-group">
-          <span className="option-key">{spec.key}</span>
-          {showCategoryBadge && (
-            <span className="badge badge-cat">{CATEGORY_LABEL_BY_ID[spec.category]}</span>
+          {showKeyPill ? (
+            <>
+              <span className="option-label">{spec.label}</span>
+              <code className="option-id-pill">{spec.id}</code>
+            </>
+          ) : (
+            <span className="option-key">{spec.id}</span>
+          )}
+          {showCategoryBadge && categoryLabel && (
+            <span className="badge badge-cat">{categoryLabel}</span>
           )}
           {renderBounds()}
-          {isModified && <span className="badge badge-mod">Modified</span>}
+          {spec.readOnly && <span className="badge badge-cat">Read-only</span>}
+          {isModified && !spec.readOnly && <span className="badge badge-mod">Modified</span>}
         </div>
-        {isModified && (
+        {isModified && !spec.readOnly && (
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            onClick={() => onReset(spec.key)}
+            onClick={() => onReset(spec.id)}
             title={`Reset to default (${spec.defaultValue || 'empty'})`}
           >
             Reset

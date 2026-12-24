@@ -1,26 +1,29 @@
 # Project Zomboid Server Config
 
-Static, client-side webapp for editing a Project Zomboid multiplayer server settings file (`servertest.ini`) with one-click copy and download. Runs with zero backend.
+Static, client-side webapp for editing both Project Zomboid multiplayer configuration files with one-click copy and download. Runs with zero backend.
+
+- **World Settings (`<serverName>_SandboxVars.lua`)** (default tab): zombie population, zombie lore, infection transmission, loot rarity, day length, weather, vehicles, and XP multipliers.
+- **Server Settings (`<serverName>.ini`)**: slots, PvP, safehouses, chat/voice, mods, networking, backups, anti-cheat, RCON, Discord, and Steam settings.
 
 ## Features
 
-- Parses official Project Zomboid `.ini` files (Build 41 and Build 42 comment formats), extracting bounds, inline enum options, descriptions, and list separators.
-- Categorizes keys automatically and places any newly added Steam keys under **Other** with inferred input controls.
-- Validates integer/float ranges, boolean flags, and enum choices live.
-- Supports importing an existing `.ini` via file upload, drag-and-drop, or paste.
-- Live `.ini` output preview with modified-line highlighting, comment toggle, custom filename, clipboard copy, and file download.
+- Unified editor backed by two format codecs (`SandboxVars.lua` nested Lua tables and `.ini` key-value files) with independent per-tab state and a shared server filename.
+- Parses official Build 41 and Build 42 comment metadata (numeric bounds, locale comma decimals, numbered enum choices, list separators, and official Steam `Sandbox.json` / `Sandbox_EN.txt` translations).
+- Preserves read-only schema fields like `VERSION` verbatim while round-tripping unmodified files byte-for-byte.
+- Auto-detects `.lua` vs `.ini` when importing via file upload, drag-and-drop, or paste, and switches to the matching tab automatically.
+- Live output preview with exact modified-line highlighting (including nested Lua table disambiguation), comment toggle, clipboard copy, and file download.
 
 ## Official-Only Template Policy
 
-Bundled defaults in `src/data/servertest.ini` are sourced exclusively from Valve's official SteamCMD installer (`https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz`) connecting directly to Steam App ID `380870` (The Indie Stone's official Project Zomboid Dedicated Server) and booting `./start-server.sh` to generate `servertest.ini`.
+Bundled defaults in `src/data/` (`servertest_SandboxVars.lua`, `servertest.ini`, and `sandbox-translations.json`) are sourced exclusively from Valve's official SteamCMD installer (`https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz`) connecting directly to Steam App ID `380870` (The Indie Stone's official Project Zomboid Dedicated Server) and booting `./start-server.sh`.
 
-Until the sync workflow or script runs, `src/data/servertest.ini` stays empty (`status: "unpopulated"` in `src/data/template-meta.json`) and the app prompts you to upload or paste your own official `servertest.ini`.
+If a bundled template file is unpopulated (empty), the app prompts you to upload, drag-and-drop, or paste your own official file until the sync workflow runs.
 
-### Sync the official template via GitHub Actions
+### Sync official templates via GitHub Actions
 
 1. Open **Actions** > **Update Official PZ Template** (`.github/workflows/update-template.yml`).
 2. Click **Run workflow** (choose `public` or a beta branch like `unstable`, plus optional `force`).
-3. The workflow downloads Valve SteamCMD, fetches App ID `380870`, generates `servertest.ini`, normalizes volatile per-boot fields (`ResetID`, `ServerPlayerID`, `Seed`, `RCONPassword`), runs tests and build, and opens a pull request if the template changed.
+3. The workflow downloads Valve SteamCMD, fetches App ID `380870`, boots `./start-server.sh` to generate both `servertest_SandboxVars.lua` and `servertest.ini`, extracts official EN Sandbox translations, normalizes volatile per-boot `.ini` fields (`ResetID`, `ServerPlayerID`, `Seed`, `RCONPassword`), runs tests and build, and opens a pull request if any template changed.
 
 The workflow also runs automatically every Monday at `06:00 UTC`.
 

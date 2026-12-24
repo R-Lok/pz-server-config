@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { detectConfigFormat } from '../lib/configModel';
 
 interface PasteModalProps {
   open: boolean;
@@ -19,6 +20,11 @@ export function PasteModal({ open, onClose, onLoad }: PasteModalProps) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  const detectedFormat = useMemo(() => {
+    if (text.trim().length === 0) return null;
+    return detectConfigFormat(text);
+  }, [text]);
 
   if (!open) return null;
 
@@ -41,7 +47,17 @@ export function PasteModal({ open, onClose, onLoad }: PasteModalProps) {
     >
       <div className="modal-card">
         <div className="modal-header">
-          <h3 id="paste-modal-title">Paste servertest.ini</h3>
+          <div className="modal-title-group">
+            <h3 id="paste-modal-title">Paste Project Zomboid config</h3>
+            {detectedFormat && (
+              <span className="detected-badge">
+                Detected:{' '}
+                {detectedFormat === 'sandbox-lua'
+                  ? 'World Settings (_SandboxVars.lua)'
+                  : 'Server Settings (.ini)'}
+              </span>
+            )}
+          </div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
             Close
           </button>
@@ -49,7 +65,7 @@ export function PasteModal({ open, onClose, onLoad }: PasteModalProps) {
 
         <textarea
           className="modal-textarea"
-          placeholder="Paste the contents of your Project Zomboid server .ini file here..."
+          placeholder="Paste the contents of servertest_SandboxVars.lua or servertest.ini here..."
           value={text}
           onChange={(e) => setText(e.target.value)}
           autoFocus
@@ -57,7 +73,7 @@ export function PasteModal({ open, onClose, onLoad }: PasteModalProps) {
 
         <div className="modal-footer">
           <span className="modal-hint">
-            Runs 100% locally in your browser. Nothing is uploaded.
+            Format is auto-detected. Runs 100% locally in your browser.
           </span>
           <div className="topbar-actions">
             <button type="button" className="btn" onClick={onClose}>
@@ -69,7 +85,7 @@ export function PasteModal({ open, onClose, onLoad }: PasteModalProps) {
               disabled={text.trim().length === 0}
               onClick={handleSubmit}
             >
-              Load .ini
+              Load config
             </button>
           </div>
         </div>
