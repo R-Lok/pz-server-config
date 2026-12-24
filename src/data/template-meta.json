@@ -1,10 +1,10 @@
 {
-  "status": "unpopulated",
+  "status": "populated",
   "steamAppId": 380870,
   "branch": "public",
-  "buildId": null,
-  "timeUpdated": null,
-  "updatedAt": null,
-  "keyCount": 0,
+  "buildId": "27379959",
+  "timeUpdated": "1797259270",
+  "updatedAt": "2026-12-24T09:59:09.018Z",
+  "keyCount": 145,
   "source": "official-steamcmd"
 }
