@@ -4,7 +4,8 @@
   "branch": "public",
   "buildId": "27379959",
   "timeUpdated": "1797259270",
-  "updatedAt": "2026-12-24T09:59:09.018Z",
-  "keyCount": 145,
+  "updatedAt": "2026-12-24T10:16:24.811Z",
+  "iniKeyCount": 145,
+  "sandboxKeyCount": 270,
   "source": "official-steamcmd"
 }
