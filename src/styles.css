@@ -64,7 +64,6 @@ pre,
   flex-direction: column;
 }
 
-/* Top Bar */
 .topbar {
   position: sticky;
   top: 0;
@@ -139,7 +138,6 @@ pre,
   flex-wrap: wrap;
 }
 
-/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -206,7 +204,6 @@ pre,
   font-size: 12px;
 }
 
-/* Notice banner */
 .notice-bar {
   display: flex;
   align-items: center;
@@ -225,7 +222,6 @@ pre,
   gap: 8px;
 }
 
-/* Workspace 3-column grid */
 .workspace {
   flex: 1;
   display: grid;
@@ -233,7 +229,6 @@ pre,
   min-height: 0;
 }
 
-/* Left Sidebar */
 .sidebar {
   border-right: 1px solid var(--border);
   background: var(--surface);
@@ -361,7 +356,6 @@ pre,
   font-weight: 600;
 }
 
-/* Main Editor */
 .editor-pane {
   padding: 20px 24px 48px;
   min-width: 0;
@@ -512,7 +506,6 @@ pre,
   font-size: 12px;
 }
 
-/* Toggle switch */
 .toggle-wrap {
   display: inline-flex;
   align-items: center;
@@ -558,7 +551,6 @@ pre,
   color: var(--text-muted);
 }
 
-/* List chip helper */
 .list-control {
   display: flex;
   flex-direction: column;
@@ -597,7 +589,6 @@ pre,
   color: var(--danger);
 }
 
-/* Output Pane */
 .output-pane {
   border-left: 1px solid var(--border);
   background: var(--surface);
@@ -739,7 +730,6 @@ pre,
   padding: 0 12px;
 }
 
-/* Empty Template State */
 .empty-shell {
   flex: 1;
   display: grid;
@@ -827,7 +817,6 @@ pre,
   font-size: 12px;
 }
 
-/* Modal */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -901,7 +890,6 @@ pre,
   color: var(--text-muted);
 }
 
-/* Responsive */
 @media (max-width: 1120px) {
   .workspace {
     grid-template-columns: 220px minmax(0, 1fr);

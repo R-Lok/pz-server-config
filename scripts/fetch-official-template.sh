@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Official-only Project Zomboid servertest.ini generator.
-# Source: Valve SteamCMD (steamcdn-a.akamaihd.net) + The Indie Stone PZ Dedicated Server (App ID 380870).
-
 STEAM_APP_ID="380870"
 STEAMCMD_URL="https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz"
 BRANCH="public"
@@ -70,11 +67,12 @@ else
   mkdir -p "$STEAMCMD_DIR"
   curl -fsSL "$STEAMCMD_URL" | tar -xz -C "$STEAMCMD_DIR"
   STEAMCMD_BIN="$STEAMCMD_DIR/steamcmd.sh"
+  "$STEAMCMD_BIN" +quit >/dev/null 2>&1 || true
 fi
 
 echo "Checking official Steam App ID $STEAM_APP_ID metadata (branch: $BRANCH)..."
 APP_INFO_OUT="$WORK_DIR/app_info.vdf"
-"$STEAMCMD_BIN" +login anonymous +app_info_update 1 +app_info_print "$STEAM_APP_ID" +quit >"$APP_INFO_OUT"
+"$STEAMCMD_BIN" +login anonymous +app_info_update 1 +app_info_print "$STEAM_APP_ID" +app_info_print "$STEAM_APP_ID" +quit >"$APP_INFO_OUT" || true
 
 BUILD_JSON="$(node "$SCRIPT_DIR/parse-vdf-buildid.mjs" --branch "$BRANCH" "$APP_INFO_OUT")"
 BUILD_ID="$(node -e 'const d = JSON.parse(process.argv[1]); console.log(d.buildId);' "$BUILD_JSON")"
@@ -117,7 +115,7 @@ LC_ALL=C.UTF-8 LANG=C.UTF-8 setsid \
   -servername servertest \
   -adminpassword "ci_ephemeral_init_pw" \
   -cachedir="$CACHE_DIR" \
-  >"$SERVER_LOG" 2>&1 &
+  </dev/null >"$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
 
 INI_PATH="$CACHE_DIR/Server/servertest.ini"

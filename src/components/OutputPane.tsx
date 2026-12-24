@@ -10,16 +10,7 @@ interface OutputPaneProps {
   errorCount: number;
 }
 
-async function copyText(text: string): Promise<boolean> {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fall through to legacy textarea fallback.
-    }
-  }
-
+function copyWithTextarea(text: string): boolean {
   const textarea = document.createElement('textarea');
   textarea.value = text;
   textarea.setAttribute('readonly', '');
@@ -27,13 +18,24 @@ async function copyText(text: string): Promise<boolean> {
   textarea.style.opacity = '0';
   document.body.appendChild(textarea);
   textarea.select();
-  let ok = false;
   try {
-    ok = document.execCommand('copy');
+    return document.execCommand('copy');
   } finally {
     document.body.removeChild(textarea);
   }
-  return ok;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return copyWithTextarea(text);
+    }
+  }
+
+  return copyWithTextarea(text);
 }
 
 function safeFileBase(name: string): string {

@@ -64,7 +64,6 @@ export const ANTICHEAT_ACTION_CHOICES: readonly EnumChoice[] = [
 ];
 
 const EXACT_CATEGORIES: Readonly<Record<string, CategoryId>> = {
-  // General & Access
   Open: 'general',
   AutoCreateUserInWhiteList: 'general',
   DropOffWhiteListAfterDeath: 'general',
@@ -121,7 +120,6 @@ const EXACT_CATEGORIES: Readonly<Record<string, CategoryId>> = {
   PerkLogs: 'general',
   AllowTradeUI: 'general',
 
-  // PvP & Combat
   PVP: 'pvp',
   SafetySystem: 'pvp',
   ShowSafety: 'pvp',
@@ -135,7 +133,6 @@ const EXACT_CATEGORIES: Readonly<Record<string, CategoryId>> = {
   SneakModeHideFromOtherPlayers: 'pvp',
   MurderAtSafety: 'pvp',
 
-  // Safehouses & Factions
   PlayerSafehouse: 'safehouse',
   AdminSafehouse: 'safehouse',
   SafehouseAllowTrepass: 'safehouse',
@@ -151,7 +148,6 @@ const EXACT_CATEGORIES: Readonly<Record<string, CategoryId>> = {
   FactionDaySurvivedToCreate: 'safehouse',
   FactionPlayersRequiredForTag: 'safehouse',
 
-  // Chat & Voice
   GlobalChat: 'chat',
   ChatStreams: 'chat',
   VoiceEnable: 'chat',
@@ -164,7 +160,6 @@ const EXACT_CATEGORIES: Readonly<Record<string, CategoryId>> = {
   BadWordPolicy: 'chat',
   BadWordReplacement: 'chat',
 
-  // Mods & Map
   Mods: 'mods',
   WorkshopItems: 'mods',
   Map: 'mods',
@@ -172,7 +167,6 @@ const EXACT_CATEGORIES: Readonly<Record<string, CategoryId>> = {
   SpawnRegions: 'mods',
   DoLuaChecksum: 'mods',
 
-  // Network & Performance
   DefaultPort: 'network',
   UDPPort: 'network',
   UPnP: 'network',
@@ -190,17 +184,14 @@ const EXACT_CATEGORIES: Readonly<Record<string, CategoryId>> = {
   SteamVAC: 'network',
   CoopMasterPingTimeout: 'network',
 
-  // Backups
   BackupsCount: 'backups',
   BackupsOnStart: 'backups',
   BackupsOnVersionChange: 'backups',
   BackupsPeriod: 'backups',
 
-  // Anti-Cheat
   KickFastPlayers: 'anticheat',
   UsernameDisallows: 'anticheat',
 
-  // Integrations
   RCONPort: 'integrations',
   RCONPassword: 'integrations',
   DiscordEnable: 'integrations',

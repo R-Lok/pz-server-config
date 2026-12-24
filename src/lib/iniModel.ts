@@ -97,46 +97,59 @@ function cleanChoiceLabel(raw: string): string {
   return raw.trim().replace(/[.,;]+$/, '').trim();
 }
 
-function parseInlineChoices(cleanedLines: string[]): EnumChoice[] | undefined {
-  // Format 1: multi-line `1=Label`, `1 - Label`, or `1: Label`
-  const multiLineChoices: EnumChoice[] = [];
+function parseMultiLineChoices(cleanedLines: string[]): EnumChoice[] {
+  const choices: EnumChoice[] = [];
   for (const line of cleanedLines) {
     const m = /^(\d+)\s*(?:=|-|:)\s*(.+)$/.exec(line);
     if (m && !/\b\d+\s*(?:=|-)\s*/.test(m[2])) {
       const label = cleanChoiceLabel(m[2]);
       if (label.length > 0) {
-        multiLineChoices.push({ value: m[1], label });
+        choices.push({ value: m[1], label });
       }
     }
   }
+  return choices;
+}
+
+function parseSingleLineEqualsChoices(line: string): EnumChoice[] {
+  const choices: EnumChoice[] = [];
+  const eqRe = /(?:^|[\s,;])(\d+)\s*=\s*([^,;\n]+?)(?=(?:\s+\d+\s*=|[,;]|$))/g;
+  let m: RegExpExecArray | null;
+  while ((m = eqRe.exec(line)) !== null) {
+    const label = cleanChoiceLabel(m[2]);
+    if (label.length > 0) {
+      choices.push({ value: m[1], label });
+    }
+  }
+  return choices;
+}
+
+function parseSingleLineDashChoices(line: string): EnumChoice[] {
+  const choices: EnumChoice[] = [];
+  const dashRe = /(?:^|[\s,;])(\d+)\s*-\s*([^,;\n]+?)(?=(?:[,;]|\s+\d+\s*-|$))/g;
+  let m: RegExpExecArray | null;
+  while ((m = dashRe.exec(line)) !== null) {
+    const label = cleanChoiceLabel(m[2]);
+    if (label.length > 0) {
+      choices.push({ value: m[1], label });
+    }
+  }
+  return choices;
+}
+
+function parseInlineChoices(cleanedLines: string[]): EnumChoice[] | undefined {
+  const multiLineChoices = parseMultiLineChoices(cleanedLines);
   if (multiLineChoices.length >= 2) {
     return multiLineChoices;
   }
 
-  // Format 2: single-line `1=Hidden 2=Friends 3=Friends and nearby players 4=Everyone`
   for (const line of cleanedLines) {
-    const eqMatches: EnumChoice[] = [];
-    const eqRe = /(?:^|[\s,;])(\d+)\s*=\s*([^,;\n]+?)(?=(?:\s+\d+\s*=|[,;]|$))/g;
-    let m: RegExpExecArray | null;
-    while ((m = eqRe.exec(line)) !== null) {
-      const label = cleanChoiceLabel(m[2]);
-      if (label.length > 0) {
-        eqMatches.push({ value: m[1], label });
-      }
-    }
+    const eqMatches = parseSingleLineEqualsChoices(line);
     if (eqMatches.length >= 2) {
       return eqMatches;
     }
 
-    // Format 3: single-line `1 - ban, 2 - kick, 3 - record the violation in the database, 4 - mute`
-    const dashMatches: EnumChoice[] = [];
-    const dashRe = /(?:^|[\s,;])(\d+)\s*-\s*([^,;\n]+?)(?=(?:[,;]|\s+\d+\s*-|$))/g;
-    while ((m = dashRe.exec(line)) !== null) {
-      const label = cleanChoiceLabel(m[2]);
-      if (label.length > 0) {
-        dashMatches.push({ value: m[1], label });
-      }
-    }
+    const dashMatches = parseSingleLineDashChoices(line);
     if (dashMatches.length >= 2) {
       return dashMatches;
     }
