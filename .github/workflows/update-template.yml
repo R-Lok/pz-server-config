@@ -1,0 +1,110 @@
+name: Update Official PZ Template
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Steam branch for App ID 380870 (e.g. public, unstable)
+        required: false
+        default: public
+        type: string
+      force:
+        description: Force regeneration even if buildId is unchanged
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-official-template
+  cancel-in-progress: false
+
+jobs:
+  update-template:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Free runner disk space for SteamCMD server download
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          df -h
+
+      - name: Install 32-bit runtime dependencies for Valve SteamCMD
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lib32gcc-s1 lib32stdc++6
+
+      - name: Fetch and normalize official servertest.ini from Valve SteamCMD
+        env:
+          INPUT_BRANCH: ${{ inputs.branch || 'public' }}
+          INPUT_FORCE: ${{ inputs.force || false }}
+        run: |
+          ARGS=(--branch "$INPUT_BRANCH")
+          if [[ "$INPUT_FORCE" == "true" ]]; then
+            ARGS+=(--force)
+          fi
+          ./scripts/fetch-official-template.sh "${ARGS[@]}"
+
+      - name: Verify tests and production build
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Open or update pull request if template changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ -z "$(git status --porcelain src/data/)" ]]; then
+            echo "No changes in src/data/. Skipping PR."
+            exit 0
+          fi
+
+          BUILD_ID="$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync("src/data/template-meta.json", "utf8")).buildId)')"
+          BRANCH_NAME="$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync("src/data/template-meta.json", "utf8")).branch)')"
+          KEY_COUNT="$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync("src/data/template-meta.json", "utf8")).keyCount)')"
+          PR_BRANCH="chore/update-official-template"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$PR_BRANCH"
+          git add src/data/servertest.ini src/data/template-meta.json
+          git commit -m "chore(template): sync official servertest.ini (build ${BUILD_ID}, ${BRANCH_NAME})"
+          git push --force origin "$PR_BRANCH"
+
+          TITLE="chore(template): sync official servertest.ini (build ${BUILD_ID}, ${BRANCH_NAME})"
+          BODY="$(cat <<EOF
+          ## Why
+          Sync the bundled default \`servertest.ini\` template with the latest official Project Zomboid Dedicated Server release from Valve SteamCMD (App ID 380870).
+
+          ## What changed
+          - Updated \`src/data/servertest.ini\` (${KEY_COUNT} keys, volatile per-boot fields normalized)
+          - Updated \`src/data/template-meta.json\` (branch: \`${BRANCH_NAME}\`, buildId: \`${BUILD_ID}\`)
+
+          ## Verification
+          - \`npm test\` passed
+          - \`npm run build\` passed
+          EOF
+          )"
+
+          EXISTING_PR="$(gh pr list --head "$PR_BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [[ -n "$EXISTING_PR" ]]; then
+            gh pr edit "$EXISTING_PR" --title "$TITLE" --body "$BODY"
+          else
+            gh pr create --base main --head "$PR_BRANCH" --title "$TITLE" --body "$BODY"
+          fi
