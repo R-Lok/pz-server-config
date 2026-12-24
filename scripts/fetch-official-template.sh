@@ -110,10 +110,11 @@ if [[ ! -x "$PZ_DIR/start-server.sh" ]]; then
 fi
 
 echo "Booting official server to generate clean default servertest.ini..."
+EPHEMERAL_ADMIN_PW="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(12).toString("hex"))')"
 LC_ALL=C.UTF-8 LANG=C.UTF-8 setsid \
   "$PZ_DIR/start-server.sh" \
   -servername servertest \
-  -adminpassword "ci_ephemeral_init_pw" \
+  -adminpassword "$EPHEMERAL_ADMIN_PW" \
   -cachedir="$CACHE_DIR" \
   </dev/null >"$SERVER_LOG" 2>&1 &
 SERVER_PID=$!

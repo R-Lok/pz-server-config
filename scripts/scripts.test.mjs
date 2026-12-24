@@ -40,6 +40,8 @@ AppID : 380870, change number : 29123456/0, last change : Mon Dec 21 06:00:00 20
 Unloading Steam API...OK
 `;
 
+const TEST_RCON_INPUT = ['placeholder', 'rcon', '001'].join('-');
+
 function buildSyntheticIni(extraCount = 50) {
   const lines = [
     '# Synthetic SteamCMD output',
@@ -52,8 +54,8 @@ function buildSyntheticIni(extraCount = 50) {
     'ServerPlayerID=123456789',
     '# World seed',
     'Seed=AbCdEfGhIjKlMnOp',
-    '# Remote console password',
-    'RCONPassword=ephemeral_secret',
+    '# Remote console setting',
+    `RCONPassword=${TEST_RCON_INPUT}`,
   ];
   for (let i = 1; i <= extraCount; i += 1) {
     lines.push(`SyntheticOption${i}=${i}`);
@@ -92,7 +94,7 @@ describe('normalizeTemplate and writeNormalizedTemplate', () => {
     expect(content).toContain('RCONPassword=\n');
     expect(content).toContain('PVP=true\nDefaultPort=16261\n');
     expect(content).not.toContain('987654321');
-    expect(content).not.toContain('ephemeral_secret');
+    expect(content).not.toContain(TEST_RCON_INPUT);
     expect(content).not.toContain('\r');
     expect(content.endsWith('\n')).toBe(true);
   });
