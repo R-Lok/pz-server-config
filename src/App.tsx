@@ -3,6 +3,7 @@ import { EmptyTemplateState } from './components/EmptyTemplateState';
 import { OptionCard } from './components/OptionCard';
 import { OutputPane } from './components/OutputPane';
 import { PasteModal } from './components/PasteModal';
+import { SavedConfigsModal } from './components/SavedConfigsModal';
 import bundledSandboxTranslations from './data/sandbox-translations.json';
 import bundledIniRaw from './data/servertest.ini?raw';
 import bundledSandboxRaw from './data/servertest_SandboxVars.lua?raw';
@@ -19,6 +20,19 @@ import {
   type ConfigDocument,
   type ConfigFormat,
 } from './lib/configModel';
+import {
+  applyOverrides,
+  deleteProfile,
+  extractOverrides,
+  hasUnsavedChanges,
+  loadSavedProfiles,
+  normalizeProfileName,
+  renameProfile,
+  saveSavedProfiles,
+  upsertProfile,
+  type ConfigSnapshot,
+  type SavedConfigProfile,
+} from './lib/savedConfigs';
 
 interface TemplateMeta {
   status: string;
@@ -39,6 +53,7 @@ interface TabState {
   doc: ConfigDocument;
   values: Record<string, string>;
   sourceLabel: string;
+  customRaw: string | null;
   includeComments: boolean;
   search: string;
   activeCategory: string;
@@ -62,6 +77,7 @@ function createInitialTabState(doc: ConfigDocument): TabState {
     doc,
     values: createInitialValues(doc),
     sourceLabel: initialSourceLabelForDoc(doc),
+    customRaw: null,
     includeComments: true,
     search: '',
     activeCategory: 'all',
@@ -71,18 +87,31 @@ function createInitialTabState(doc: ConfigDocument): TabState {
   };
 }
 
-function computeModifiedIds(doc: ConfigDocument, values: Record<string, string>): Set<string> {
-  const set = new Set<string>();
-  for (const opt of doc.options) {
-    if (opt.readOnly) continue;
-    const current = Object.prototype.hasOwnProperty.call(values, opt.id)
-      ? values[opt.id]
-      : opt.defaultValue;
-    if (current !== opt.defaultValue) {
-      set.add(opt.id);
+function resolveDocumentForProfile(
+  format: ConfigFormat,
+  customRaw: string | undefined,
+  profileName: string,
+  bundledDoc: ConfigDocument
+): { doc: ConfigDocument; sourceLabel: string; customRaw: string | null } {
+  if (customRaw && customRaw.length > 0) {
+    const parsed = parseConfig(
+      format,
+      customRaw,
+      format === 'sandbox-lua' ? sandboxTranslations : undefined
+    );
+    if (parsed.options.some((opt) => !opt.readOnly)) {
+      return {
+        doc: parsed,
+        sourceLabel: `Custom template · ${profileName}`,
+        customRaw,
+      };
     }
   }
-  return set;
+  return {
+    doc: bundledDoc,
+    sourceLabel: initialSourceLabelForDoc(bundledDoc),
+    customRaw: null,
+  };
 }
 
 function extractSuggestedServerName(filename: string, format: ConfigFormat): string | undefined {
@@ -95,29 +124,76 @@ function extractSuggestedServerName(filename: string, format: ConfigFormat): str
 }
 
 export default function App() {
-  const initialTabs = useMemo<Record<ConfigFormat, TabState>>(() => {
-    const sandboxDoc = parseSandboxLua(bundledSandboxRaw, sandboxTranslations);
-    const iniDoc = parseServerIni(bundledIniRaw);
-    return {
-      'sandbox-lua': createInitialTabState(sandboxDoc),
-      'server-ini': createInitialTabState(iniDoc),
-    };
-  }, []);
+  const bundledDocs = useMemo<Record<ConfigFormat, ConfigDocument>>(
+    () => ({
+      'sandbox-lua': parseSandboxLua(bundledSandboxRaw, sandboxTranslations),
+      'server-ini': parseServerIni(bundledIniRaw),
+    }),
+    []
+  );
+
+  const initialTabs = useMemo<Record<ConfigFormat, TabState>>(
+    () => ({
+      'sandbox-lua': createInitialTabState(bundledDocs['sandbox-lua']),
+      'server-ini': createInitialTabState(bundledDocs['server-ini']),
+    }),
+    [bundledDocs]
+  );
 
   const [activeTab, setActiveTab] = useState<ConfigFormat>('sandbox-lua');
   const [tabs, setTabs] = useState<Record<ConfigFormat, TabState>>(initialTabs);
   const [serverName, setServerName] = useState('servertest');
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [savedProfiles, setSavedProfiles] = useState<SavedConfigProfile[]>(() =>
+    loadSavedProfiles()
+  );
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
+  const [savedModalOpen, setSavedModalOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const sandboxModifiedIds = useMemo(
-    () => computeModifiedIds(tabs['sandbox-lua'].doc, tabs['sandbox-lua'].values),
+  const sandboxOverrides = useMemo(
+    () => extractOverrides(tabs['sandbox-lua'].doc, tabs['sandbox-lua'].values),
     [tabs]
   );
-  const iniModifiedIds = useMemo(
-    () => computeModifiedIds(tabs['server-ini'].doc, tabs['server-ini'].values),
+  const iniOverrides = useMemo(
+    () => extractOverrides(tabs['server-ini'].doc, tabs['server-ini'].values),
     [tabs]
+  );
+
+  const sandboxModifiedIds = useMemo(
+    () => new Set(Object.keys(sandboxOverrides)),
+    [sandboxOverrides]
+  );
+  const iniModifiedIds = useMemo(
+    () => new Set(Object.keys(iniOverrides)),
+    [iniOverrides]
+  );
+
+  const currentSnapshot = useMemo<ConfigSnapshot>(
+    () => ({
+      serverName,
+      sandboxOverrides,
+      iniOverrides,
+      ...(tabs['sandbox-lua'].customRaw
+        ? { customSandboxRaw: tabs['sandbox-lua'].customRaw }
+        : {}),
+      ...(tabs['server-ini'].customRaw ? { customIniRaw: tabs['server-ini'].customRaw } : {}),
+    }),
+    [serverName, sandboxOverrides, iniOverrides, tabs]
+  );
+
+  const activeProfile = useMemo(
+    () =>
+      activeProfileId
+        ? savedProfiles.find((profile) => profile.id === activeProfileId) ?? null
+        : null,
+    [activeProfileId, savedProfiles]
+  );
+
+  const activeProfileDirty = useMemo(
+    () => (activeProfile ? hasUnsavedChanges(activeProfile, currentSnapshot) : false),
+    [activeProfile, currentSnapshot]
   );
 
   const currentTab = tabs[activeTab];
@@ -271,6 +347,7 @@ export default function App() {
       doc: parsed,
       values: createInitialValues(parsed),
       sourceLabel: label,
+      customRaw: raw,
       activeCategory: 'all',
       onlyModified: false,
       search: '',
@@ -280,6 +357,146 @@ export default function App() {
     if (suggestedName) {
       setServerName(suggestedName);
     }
+  };
+
+  const handleSaveProfileByName = (
+    rawName: string
+  ): { ok: true } | { ok: false; error: string } => {
+    const normalized = normalizeProfileName(rawName);
+    if (normalized.length === 0) {
+      return { ok: false, error: 'Enter a name for this config.' };
+    }
+    const { profiles: nextProfiles, saved, action } = upsertProfile(savedProfiles, {
+      name: normalized,
+      ...currentSnapshot,
+    });
+    const writeResult = saveSavedProfiles(nextProfiles);
+    if (!writeResult.ok) {
+      return writeResult;
+    }
+    setSavedProfiles(nextProfiles);
+    setActiveProfileId(saved.id);
+    updateTab(activeTab, (prev) => ({
+      ...prev,
+      notice:
+        action === 'updated'
+          ? `Updated saved config "${saved.name}".`
+          : `Saved config "${saved.name}".`,
+      pendingFullLoad: null,
+    }));
+    return { ok: true };
+  };
+
+  const handleQuickSaveActive = () => {
+    if (!activeProfile) {
+      setSavedModalOpen(true);
+      return;
+    }
+    const { profiles: nextProfiles, saved } = upsertProfile(savedProfiles, {
+      id: activeProfile.id,
+      name: activeProfile.name,
+      ...currentSnapshot,
+    });
+    const writeResult = saveSavedProfiles(nextProfiles);
+    if (!writeResult.ok) {
+      updateTab(activeTab, (prev) => ({
+        ...prev,
+        notice: writeResult.error,
+        pendingFullLoad: null,
+      }));
+      return;
+    }
+    setSavedProfiles(nextProfiles);
+    setActiveProfileId(saved.id);
+    updateTab(activeTab, (prev) => ({
+      ...prev,
+      notice: `Updated saved config "${saved.name}".`,
+      pendingFullLoad: null,
+    }));
+  };
+
+  const handleLoadProfile = (profile: SavedConfigProfile) => {
+    const resolvedSandbox = resolveDocumentForProfile(
+      'sandbox-lua',
+      profile.customSandboxRaw,
+      profile.name,
+      bundledDocs['sandbox-lua']
+    );
+    const resolvedIni = resolveDocumentForProfile(
+      'server-ini',
+      profile.customIniRaw,
+      profile.name,
+      bundledDocs['server-ini']
+    );
+
+    const appliedSandbox = applyOverrides(resolvedSandbox.doc, profile.sandboxOverrides);
+    const appliedIni = applyOverrides(resolvedIni.doc, profile.iniOverrides);
+    const skippedCount = appliedSandbox.skippedKeys.length + appliedIni.skippedKeys.length;
+    const skippedSuffix =
+      skippedCount > 0
+        ? ` ${skippedCount} obsolete key${skippedCount === 1 ? '' : 's'} skipped.`
+        : '';
+    const loadNotice = `Loaded saved config "${profile.name}".${skippedSuffix}`;
+
+    setTabs((prev) => ({
+      'sandbox-lua': {
+        ...prev['sandbox-lua'],
+        doc: resolvedSandbox.doc,
+        values: appliedSandbox.values,
+        sourceLabel: resolvedSandbox.sourceLabel,
+        customRaw: resolvedSandbox.customRaw,
+        activeCategory: 'all',
+        onlyModified: false,
+        search: '',
+        pendingFullLoad: null,
+        notice: activeTab === 'sandbox-lua' ? loadNotice : null,
+      },
+      'server-ini': {
+        ...prev['server-ini'],
+        doc: resolvedIni.doc,
+        values: appliedIni.values,
+        sourceLabel: resolvedIni.sourceLabel,
+        customRaw: resolvedIni.customRaw,
+        activeCategory: 'all',
+        onlyModified: false,
+        search: '',
+        pendingFullLoad: null,
+        notice: activeTab === 'server-ini' ? loadNotice : null,
+      },
+    }));
+
+    setServerName(profile.serverName);
+    setActiveProfileId(profile.id);
+    setSavedModalOpen(false);
+  };
+
+  const handleRenameProfile = (
+    id: string,
+    nextName: string
+  ): { ok: true } | { ok: false; error: string } => {
+    const result = renameProfile(savedProfiles, id, nextName);
+    if (!result.ok) {
+      return result;
+    }
+    const writeResult = saveSavedProfiles(result.profiles);
+    if (!writeResult.ok) {
+      return writeResult;
+    }
+    setSavedProfiles(result.profiles);
+    return { ok: true };
+  };
+
+  const handleDeleteProfile = (id: string): { ok: true } | { ok: false; error: string } => {
+    const nextProfiles = deleteProfile(savedProfiles, id);
+    const writeResult = saveSavedProfiles(nextProfiles);
+    if (!writeResult.ok) {
+      return writeResult;
+    }
+    setSavedProfiles(nextProfiles);
+    if (activeProfileId === id) {
+      setActiveProfileId(null);
+    }
+    return { ok: true };
   };
 
   const handleImportRaw = (raw: string, label: string, filename?: string) => {
@@ -411,13 +628,44 @@ export default function App() {
               )}
             </button>
           </div>
-          <span className={`source-badge${isPopulated ? '' : ' unpopulated'}`}>
+          <span
+            className={`source-badge${isPopulated ? '' : ' unpopulated'}`}
+            title={currentTab.sourceLabel}
+          >
             <span className="dot" aria-hidden="true" />
-            {currentTab.sourceLabel}
+            <span className="source-badge-text">{currentTab.sourceLabel}</span>
           </span>
         </div>
 
         <div className="topbar-actions">
+          <button
+            type="button"
+            className={`btn saved-trigger-btn${activeProfile ? ' has-active' : ''}`}
+            onClick={() => setSavedModalOpen(true)}
+            title={
+              activeProfile
+                ? `Active saved config: ${activeProfile.name}${activeProfileDirty ? ' (unsaved changes)' : ''}`
+                : 'Manage saved configs in browser localStorage'
+            }
+          >
+            <span>Saved ({savedProfiles.length})</span>
+            {activeProfile && (
+              <span className={`saved-active-chip${activeProfileDirty ? ' dirty' : ''}`}>
+                <span className="saved-active-dot" aria-hidden="true" />
+                <span className="saved-active-name">{activeProfile.name}</span>
+              </span>
+            )}
+          </button>
+          {activeProfile && activeProfileDirty && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleQuickSaveActive}
+              title={`Save changes to "${activeProfile.name}"`}
+            >
+              Save
+            </button>
+          )}
           <button type="button" className="btn" onClick={openFilePicker}>
             Import file
           </button>
@@ -611,6 +859,21 @@ export default function App() {
         open={pasteOpen}
         onClose={() => setPasteOpen(false)}
         onLoad={(raw) => handleImportRaw(raw, 'pasted config')}
+      />
+
+      <SavedConfigsModal
+        open={savedModalOpen}
+        profiles={savedProfiles}
+        activeProfileId={activeProfileId}
+        activeProfileDirty={activeProfileDirty}
+        currentSandboxOverrideCount={sandboxModifiedIds.size}
+        currentIniOverrideCount={iniModifiedIds.size}
+        currentServerName={serverName}
+        onClose={() => setSavedModalOpen(false)}
+        onSave={handleSaveProfileByName}
+        onLoad={handleLoadProfile}
+        onRename={handleRenameProfile}
+        onDelete={handleDeleteProfile}
       />
     </div>
   );

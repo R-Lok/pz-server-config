@@ -11,6 +11,7 @@ Static, client-side webapp for editing both Project Zomboid multiplayer configur
 - Parses official Build 41 and Build 42 comment metadata (numeric bounds, locale comma decimals, numbered enum choices, list separators, and official Steam `Sandbox.json` / `Sandbox_EN.txt` translations).
 - Preserves read-only schema fields like `VERSION` verbatim while round-tripping unmodified files byte-for-byte.
 - Auto-detects `.lua` vs `.ini` when importing via file upload, drag-and-drop, or paste, and switches to the matching tab automatically.
+- Save, load, update, rename, and delete named configuration profiles locally in your browser's `localStorage`, tracking overrides across both World Settings and Server Settings alongside the server filename.
 - Live output preview with exact modified-line highlighting (including nested Lua table disambiguation), comment toggle, clipboard copy, and file download.
 
 ## Official-Only Template Policy
