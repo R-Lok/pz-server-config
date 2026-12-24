@@ -11,6 +11,8 @@ TIMEOUT_SECONDS="240"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUT_INI="$REPO_ROOT/src/data/servertest.ini"
+OUT_SANDBOX="$REPO_ROOT/src/data/servertest_SandboxVars.lua"
+OUT_TRANSLATIONS="$REPO_ROOT/src/data/sandbox-translations.json"
 OUT_META="$REPO_ROOT/src/data/template-meta.json"
 
 while [[ $# -gt 0 ]]; do
@@ -80,7 +82,7 @@ TIME_UPDATED="$(node -e 'const d = JSON.parse(process.argv[1]); console.log(d.ti
 
 echo "Official Steam buildId=$BUILD_ID (branch=$BRANCH, timeUpdated=${TIME_UPDATED:-unknown})"
 
-if [[ "$FORCE" != "true" && -f "$OUT_META" && -s "$OUT_INI" ]]; then
+if [[ "$FORCE" != "true" && -f "$OUT_META" && -s "$OUT_INI" && -s "$OUT_SANDBOX" ]]; then
   CURRENT_MATCH="$(node -e '
     const fs = require("node:fs");
     const meta = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
@@ -88,7 +90,7 @@ if [[ "$FORCE" != "true" && -f "$OUT_META" && -s "$OUT_INI" ]]; then
     console.log(match ? "yes" : "no");
   ' "$OUT_META" "$BRANCH" "$BUILD_ID")"
   if [[ "$CURRENT_MATCH" == "yes" ]]; then
-    echo "Template is already up to date for branch=$BRANCH buildId=$BUILD_ID. Skipping download."
+    echo "Templates are already up to date for branch=$BRANCH buildId=$BUILD_ID. Skipping download."
     exit 0
   fi
 fi
@@ -109,7 +111,7 @@ if [[ ! -x "$PZ_DIR/start-server.sh" ]]; then
   exit 1
 fi
 
-echo "Booting official server to generate clean default servertest.ini..."
+echo "Booting official server to generate clean default servertest.ini and servertest_SandboxVars.lua..."
 EPHEMERAL_ADMIN_PW="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(12).toString("hex"))')"
 LC_ALL=C.UTF-8 LANG=C.UTF-8 setsid \
   "$PZ_DIR/start-server.sh" \
@@ -120,17 +122,20 @@ LC_ALL=C.UTF-8 LANG=C.UTF-8 setsid \
 SERVER_PID=$!
 
 INI_PATH="$CACHE_DIR/Server/servertest.ini"
+SANDBOX_PATH="$CACHE_DIR/Server/servertest_SandboxVars.lua"
 ELAPSED=0
 STABLE_SECONDS=0
 LAST_SIZE=-1
 
 while (( ELAPSED < TIMEOUT_SECONDS )); do
-  if [[ -s "$INI_PATH" ]]; then
-    CUR_SIZE="$(wc -c < "$INI_PATH")"
+  if [[ -s "$INI_PATH" && -s "$SANDBOX_PATH" ]]; then
+    INI_SIZE="$(wc -c < "$INI_PATH")"
+    SANDBOX_SIZE="$(wc -c < "$SANDBOX_PATH")"
+    CUR_SIZE=$((INI_SIZE + SANDBOX_SIZE))
     if [[ "$CUR_SIZE" -eq "$LAST_SIZE" && "$CUR_SIZE" -gt 0 ]]; then
       STABLE_SECONDS=$((STABLE_SECONDS + 1))
       if (( STABLE_SECONDS >= 5 )); then
-        echo "Detected stable servertest.ini ($CUR_SIZE bytes) after ${ELAPSED}s."
+        echo "Detected stable servertest.ini ($INI_SIZE bytes) and servertest_SandboxVars.lua ($SANDBOX_SIZE bytes) after ${ELAPSED}s."
         break
       fi
     else
@@ -140,10 +145,10 @@ while (( ELAPSED < TIMEOUT_SECONDS )); do
   fi
 
   if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-    if [[ -s "$INI_PATH" ]]; then
+    if [[ -s "$INI_PATH" && -s "$SANDBOX_PATH" ]]; then
       break
     fi
-    echo "Server exited unexpectedly before generating servertest.ini." >&2
+    echo "Server exited unexpectedly before generating servertest.ini and servertest_SandboxVars.lua." >&2
     tail -n 80 "$SERVER_LOG" >&2 || true
     exit 1
   fi
@@ -154,19 +159,32 @@ done
 
 stop_server
 
-if [[ ! -s "$INI_PATH" ]]; then
-  echo "Timed out after ${TIMEOUT_SECONDS}s waiting for $INI_PATH" >&2
+if [[ ! -s "$INI_PATH" || ! -s "$SANDBOX_PATH" ]]; then
+  echo "Timed out after ${TIMEOUT_SECONDS}s waiting for $INI_PATH and $SANDBOX_PATH" >&2
   tail -n 80 "$SERVER_LOG" >&2 || true
   exit 1
+fi
+
+TRANSLATIONS_PATH=""
+if [[ -s "$PZ_DIR/media/lua/shared/Translate/EN/Sandbox.json" ]]; then
+  TRANSLATIONS_PATH="$PZ_DIR/media/lua/shared/Translate/EN/Sandbox.json"
+elif [[ -s "$PZ_DIR/media/lua/shared/Translate/EN/Sandbox_EN.txt" ]]; then
+  TRANSLATIONS_PATH="$PZ_DIR/media/lua/shared/Translate/EN/Sandbox_EN.txt"
 fi
 
 NORM_ARGS=(
   --input "$INI_PATH"
   --out-ini "$OUT_INI"
+  --sandbox-input "$SANDBOX_PATH"
+  --out-sandbox "$OUT_SANDBOX"
   --out-meta "$OUT_META"
   --branch "$BRANCH"
   --build-id "$BUILD_ID"
 )
+if [[ -n "$TRANSLATIONS_PATH" ]]; then
+  echo "Found official Sandbox translations at $TRANSLATIONS_PATH"
+  NORM_ARGS+=(--sandbox-translations "$TRANSLATIONS_PATH" --out-translations "$OUT_TRANSLATIONS")
+fi
 if [[ -n "$TIME_UPDATED" ]]; then
   NORM_ARGS+=(--time-updated "$TIME_UPDATED")
 fi

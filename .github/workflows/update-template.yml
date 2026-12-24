@@ -48,7 +48,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends lib32gcc-s1 lib32stdc++6
 
-      - name: Fetch and normalize official servertest.ini from Valve SteamCMD
+      - name: Fetch and normalize official templates from Valve SteamCMD
         env:
           INPUT_BRANCH: ${{ inputs.branch || 'public' }}
           INPUT_FORCE: ${{ inputs.force || false }}
@@ -65,7 +65,7 @@ jobs:
           npm test
           npm run build
 
-      - name: Open or update pull request if template changed
+      - name: Open or update pull request if templates changed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -76,24 +76,27 @@ jobs:
 
           BUILD_ID="$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync("src/data/template-meta.json", "utf8")).buildId)')"
           BRANCH_NAME="$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync("src/data/template-meta.json", "utf8")).branch)')"
-          KEY_COUNT="$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync("src/data/template-meta.json", "utf8")).keyCount)')"
+          INI_KEY_COUNT="$(node -e 'const m = JSON.parse(require("node:fs").readFileSync("src/data/template-meta.json", "utf8")); console.log(m.iniKeyCount ?? m.keyCount ?? 0)')"
+          SANDBOX_KEY_COUNT="$(node -e 'const m = JSON.parse(require("node:fs").readFileSync("src/data/template-meta.json", "utf8")); console.log(m.sandboxKeyCount ?? 0)')"
           PR_BRANCH="chore/update-official-template"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git checkout -B "$PR_BRANCH"
-          git add src/data/servertest.ini src/data/template-meta.json
-          git commit -m "chore(template): sync official servertest.ini (build ${BUILD_ID}, ${BRANCH_NAME})"
+          git add src/data/servertest.ini src/data/servertest_SandboxVars.lua src/data/sandbox-translations.json src/data/template-meta.json
+          git commit -m "chore(template): sync official PZ templates (build ${BUILD_ID}, ${BRANCH_NAME})"
           git push --force origin "$PR_BRANCH"
 
-          TITLE="chore(template): sync official servertest.ini (build ${BUILD_ID}, ${BRANCH_NAME})"
+          TITLE="chore(template): sync official PZ templates (build ${BUILD_ID}, ${BRANCH_NAME})"
           BODY="$(cat <<EOF
           ## Why
-          Sync the bundled default \`servertest.ini\` template with the latest official Project Zomboid Dedicated Server release from Valve SteamCMD (App ID 380870).
+          Sync the bundled default \`servertest_SandboxVars.lua\`, \`servertest.ini\`, and official Sandbox translations with the latest Project Zomboid Dedicated Server release from Valve SteamCMD (App ID 380870).
 
           ## What changed
-          - Updated \`src/data/servertest.ini\` (${KEY_COUNT} keys, volatile per-boot fields normalized)
+          - Updated \`src/data/servertest_SandboxVars.lua\` (${SANDBOX_KEY_COUNT} keys)
+          - Updated \`src/data/servertest.ini\` (${INI_KEY_COUNT} keys, volatile per-boot fields normalized)
+          - Updated \`src/data/sandbox-translations.json\` from official Steam EN Sandbox translations
           - Updated \`src/data/template-meta.json\` (branch: \`${BRANCH_NAME}\`, buildId: \`${BUILD_ID}\`)
 
           ## Verification
