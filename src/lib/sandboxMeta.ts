@@ -95,10 +95,12 @@ const SIDEBAR_ORDER: readonly string[] = [
 const EXACT_ROOT_CATEGORIES: Readonly<Record<string, string>> = {
   Zombies: 'population',
   Distribution: 'population',
+  ZombieVoronoiNoise: 'population',
   ZombieMigrate: 'population',
   ZombieRespawn: 'population',
 
   DayLength: 'time',
+  DayNightCycle: 'time',
   StartYear: 'time',
   StartMonth: 'time',
   StartDay: 'time',
@@ -132,9 +134,15 @@ const EXACT_ROOT_CATEGORIES: Readonly<Record<string, string>> = {
   AlarmDecayModifier: 'world',
   MaximumFireFuelHours: 'world',
   CorpseShadow: 'world',
+  HoursForCorpseRemoval: 'world',
+  DecayingCorpseHealthImpact: 'world',
+  ZombieHealthImpact: 'world',
+  BloodSplatLifespanDays: 'world',
 
   Temperature: 'nature',
   Rain: 'nature',
+  ClimateCycle: 'nature',
+  FogCycle: 'nature',
   ErosionSpeed: 'nature',
   ErosionDays: 'nature',
   Farming: 'nature',
@@ -163,6 +171,9 @@ const EXACT_ROOT_CATEGORIES: Readonly<Record<string, string>> = {
   MaximumDiminishedLoot: 'loot',
   DaysUntilMaximumDiminishedLoot: 'loot',
   MaximumLootedBuildingRooms: 'loot',
+  HoursForLootRespawn: 'loot',
+  MaxItemsForLootRespawn: 'loot',
+  ConstructionPreventsLootRespawn: 'loot',
 
   XpMultiplier: 'character',
   XpMultiplierAffectsPassive: 'character',
@@ -193,6 +204,8 @@ const EXACT_ROOT_CATEGORIES: Readonly<Record<string, string>> = {
   PlaceDirtAboveground: 'character',
   FarmingSpeedNew: 'character',
   FarmingAmountNew: 'character',
+  LiteratureCooldown: 'character',
+  NegativeTraitsPenalty: 'character',
 
   EnableVehicles: 'vehicles',
   ChanceHasGas: 'vehicles',

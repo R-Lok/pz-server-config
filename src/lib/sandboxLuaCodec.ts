@@ -209,7 +209,12 @@ function inferSandboxOptionSpec(
   });
 
   const translated = resolveTranslationLookup(section, key, translations);
-  const choices = inlineChoices ?? translated.choices;
+  const allowTranslatedChoices =
+    min === undefined &&
+    max === undefined &&
+    translated.choices !== undefined &&
+    translated.choices.some((choice) => choice.value === defaultValue);
+  const choices = inlineChoices ?? (allowTranslatedChoices ? translated.choices : undefined);
   const separator = section === '' ? SANDBOX_LIST_SEPARATORS[key] : undefined;
   const readOnly = section === '' && key === 'VERSION';
   const category = resolveSandboxCategory(section, key);

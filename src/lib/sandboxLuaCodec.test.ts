@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import bundledSandboxRaw from '../data/servertest_SandboxVars.lua?raw';
+import bundledTranslations from '../data/sandbox-translations.json';
 import {
   classifyPreviewLines,
   createInitialValues,
@@ -395,5 +397,33 @@ describe('shared helpers', () => {
     expect(validateOption(doc.specsById['ZombieConfig.PopulationMultiplier'], '4.5')).toMatch(/at most 4/);
     expect(validateOption(doc.specsById['ZombieConfig.PopulationMultiplier'], '1,5')).toMatch(/decimal point/);
     expect(validateOption(doc.specsById['ZombieLore.Transmission'], '5')).toMatch(/Must be one of/);
+  });
+});
+
+describe('bundled official servertest_SandboxVars.lua', () => {
+  it('round-trips byte-for-byte with zero invalid defaults when populated', () => {
+    if (bundledSandboxRaw.trim().length === 0) {
+      return;
+    }
+
+    const doc = parseSandboxLua(bundledSandboxRaw, bundledTranslations as Record<string, string>);
+    const values = createInitialValues(doc);
+
+    expect(doc.options.length).toBeGreaterThanOrEqual(50);
+    expect(serializeSandboxLua(doc, values, { includeComments: true })).toBe(bundledSandboxRaw);
+    expect(doc.specsById['ZombieLore.FenceThumpersRequired']).toMatchObject({
+      kind: 'integer',
+      min: -1,
+      max: 100,
+      defaultValue: '25',
+    });
+    expect(doc.specsById['ZombieLore.Transmission'].kind).toBe('enum');
+    expect(doc.specsById['ZombieConfig.PopulationMultiplier'].kind).toBe('float');
+
+    const invalid = doc.options
+      .filter((opt) => !opt.readOnly)
+      .map((opt) => ({ id: opt.id, err: validateOption(opt, values[opt.id]) }))
+      .filter((item) => item.err !== null);
+    expect(invalid).toEqual([]);
   });
 });
