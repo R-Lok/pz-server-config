@@ -483,7 +483,7 @@ export default function App() {
               <input
                 type="text"
                 className="search-input"
-                placeholder="Search options, keys, or descriptions..."
+                placeholder="Search settings..."
                 aria-label="Search options"
                 value={currentTab.search}
                 onChange={(e) =>

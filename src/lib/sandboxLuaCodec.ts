@@ -29,6 +29,7 @@ function cleanTranslationText(raw: string): string {
   return raw
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<LINE>/gi, ' ')
+    .replace(/<(?:BHC|GHC|RGB:[^>]+|SIZE:[^>]+|H\d|SPACE|CENTRE|LEFT|RIGHT|IMAGE(?:CENTRE)?:[^>]+|SETX:[^>]+)>/gi, ' ')
     .replace(/\\n/g, ' ')
     .replace(/\r?\n/g, ' ')
     .replace(/\s+/g, ' ')
